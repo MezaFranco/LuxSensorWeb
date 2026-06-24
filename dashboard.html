@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxSensor - Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <a href="dashboard.html" class="navbar-brand">💡 LuxSensor</a>
+        <div class="navbar-nav">
+            <a href="dashboard.html" class="nav-link active">📊 <span>Dashboard</span></a>
+            <a href="historial.html" class="nav-link">📋 <span>Historial</span></a>
+        </div>
+        <div class="navbar-user">
+            <img id="userAvatar" class="user-avatar" src="" alt="Avatar"/>
+            <span id="userName" class="user-name"></span>
+            <button onclick="cerrarSesion()" class="btn btn-outline" style="padding:0.4rem 0.8rem;font-size:0.85rem;">Salir</button>
+        </div>
+    </nav>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="main-content">
+
+        <!-- FILA 1: Lux en vivo + Estado sesión -->
+        <div class="grid-2">
+
+            <!-- Card: Valor de Lux -->
+            <div class="card">
+                <div class="card-title">⚡ Iluminancia en tiempo real</div>
+                <div class="lux-display">
+                    <div class="lux-value" id="luxValue">--</div>
+                    <span class="lux-unit">lux</span>
+                    <div>
+                        <span class="lux-clasificacion" id="luxClasificacion">Esperando datos...</span>
+                    </div>
+                    <div class="lux-descripcion" id="luxDescripcion"></div>
+                    <div style="margin-top:0.75rem;font-size:0.8rem;color:var(--text-muted);">
+                        🕐 <span id="luxTimestamp">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Sesión activa -->
+            <div class="card">
+                <div class="card-title">⏱️ Sesión de medición</div>
+
+                <div style="text-align:center;margin-bottom:1rem;">
+                    <div id="sessionStatus" class="session-status inactiva">SIN SESIÓN ACTIVA</div>
+                    <div class="session-timer" id="sessionTimer">00:00:00</div>
+                </div>
+
+                <div style="text-align:center;margin-bottom:1rem;">
+                    <div id="gpsInfo" class="gps-badge sin-gps">📍 Sin ubicación GPS</div>
+                </div>
+
+                <div style="display:flex;gap:0.75rem;justify-content:center;">
+                    <button id="btnIniciar" class="btn btn-primary" onclick="iniciarSesion()">
+                        ▶ Iniciar sesión
+                    </button>
+                    <button id="btnFinalizar" class="btn btn-danger" onclick="finalizarSesion()" disabled>
+                        ⏹ Finalizar
+                    </button>
+                </div>
+
+                <div id="obsContainer" style="display:none;margin-top:1rem;">
+                    <label style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">Observaciones</label>
+                    <textarea id="txtObservaciones" rows="2"
+                        style="width:100%;margin-top:0.35rem;padding:0.6rem;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;resize:none;font-family:inherit;"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILA 2: Barras de progreso -->
+        <div class="card">
+            <div class="card-title">📊 Niveles según Decreto 351/79 + IRAM-AADL J20-06</div>
+
+            <div class="barra-container">
+                <div class="barra-header">
+                    <span class="barra-label">Visión ocasional</span>
+                    <span class="barra-rango">0 – 100 lux</span>
+                    <span class="barra-estado" id="estado1">--</span>
+                </div>
+                <div class="barra-track"><div class="barra-fill" id="barra1" style="background:#ef4444;"></div></div>
+            </div>
+
+            <div class="barra-container">
+                <div class="barra-header">
+                    <span class="barra-label">Tareas básicas / depósitos</span>
+                    <span class="barra-rango">100 – 300 lux</span>
+                    <span class="barra-estado" id="estado2">--</span>
+                </div>
+                <div class="barra-track"><div class="barra-fill" id="barra2" style="background:#f59e0b;"></div></div>
+            </div>
+
+            <div class="barra-container">
+                <div class="barra-header">
+                    <span class="barra-label">Trabajos de oficina / lectura</span>
+                    <span class="barra-rango">300 – 750 lux</span>
+                    <span class="barra-estado" id="estado3">--</span>
+                </div>
+                <div class="barra-track"><div class="barra-fill" id="barra3" style="background:#22c55e;"></div></div>
+            </div>
+
+            <div class="barra-container">
+                <div class="barra-header">
+                    <span class="barra-label">Trabajos finos / montaje</span>
+                    <span class="barra-rango">750 – 1500 lux</span>
+                    <span class="barra-estado" id="estado4">--</span>
+                </div>
+                <div class="barra-track"><div class="barra-fill" id="barra4" style="background:#3b82f6;"></div></div>
+            </div>
+
+            <div class="barra-container">
+                <div class="barra-header">
+                    <span class="barra-label">Trabajos muy finos / electrónica</span>
+                    <span class="barra-rango">1500 – 5000 lux</span>
+                    <span class="barra-estado" id="estado5">--</span>
+                </div>
+                <div class="barra-track"><div class="barra-fill" id="barra5" style="background:#8b5cf6;"></div></div>
+            </div>
+        </div>
+
+        <!-- FILA 3: Estadísticas de sesión actual -->
+        <div class="card" id="statsCard" style="display:none;">
+            <div class="card-title">📈 Estadísticas de sesión actual</div>
+            <div class="grid-3">
+                <div class="stat-card">
+                    <div class="stat-value" id="statMin">--</div>
+                    <div class="stat-label">Mínimo (lux)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statMax">--</div>
+                    <div class="stat-label">Máximo (lux)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statAvg">--</div>
+                    <div class="stat-label">Promedio (lux)</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

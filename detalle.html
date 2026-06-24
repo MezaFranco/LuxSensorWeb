@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxSensor - Detalle de sesión</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <a href="dashboard.html" class="navbar-brand">💡 LuxSensor</a>
+        <div class="navbar-nav">
+            <a href="dashboard.html" class="nav-link">📊 <span>Dashboard</span></a>
+            <a href="historial.html" class="nav-link active">📋 <span>Historial</span></a>
+        </div>
+        <div class="navbar-user">
+            <img id="userAvatar" class="user-avatar" src="" alt="Avatar"/>
+            <span id="userName" class="user-name"></span>
+            <button onclick="cerrarSesion()" class="btn btn-outline" style="padding:0.4rem 0.8rem;font-size:0.85rem;">Salir</button>
+        </div>
+    </nav>
+
+    <div class="main-content">
+
+        <!-- Volver -->
+        <div style="margin-bottom:1rem;">
+            <a href="historial.html" class="btn btn-outline" style="padding:0.4rem 0.9rem;font-size:0.85rem;">
+                ← Volver al historial
+            </a>
+        </div>
+
+        <!-- Loading -->
+        <div id="loadingMsg" style="text-align:center;padding:3rem;color:var(--text-muted);">
+            ⏳ Cargando sesión...
+        </div>
+
+        <!-- Contenido (oculto hasta cargar) -->
+        <div id="contenido" style="display:none;">
+
+            <!-- FILA 1: Info general + Stats -->
+            <div class="grid-2">
+
+                <!-- Info general -->
+                <div class="card">
+                    <div class="card-title">📋 Información de la sesión</div>
+                    <table style="width:100%;border:none;">
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;width:40%;">Técnico</td><td id="infoTecnico" style="font-weight:600;"></td></tr>
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;">Inicio</td><td id="infoInicio"></td></tr>
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;">Fin</td><td id="infoFin"></td></tr>
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;">Duración</td><td id="infoDuracion" style="font-weight:600;"></td></tr>
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;">Nivel</td><td id="infoNivel"></td></tr>
+                        <tr><td style="padding:0.4rem 0;color:var(--text-muted);font-size:0.85rem;">Normativa</td><td style="font-size:0.8rem;color:var(--text-muted);">Decreto 351/79 + IRAM-AADL J20-06</td></tr>
+                    </table>
+                </div>
+
+                <!-- Stats -->
+                <div class="card">
+                    <div class="card-title">📈 Estadísticas</div>
+                    <div class="grid-3" style="margin-bottom:1rem;">
+                        <div class="stat-card">
+                            <div class="stat-value" id="statAvg">--</div>
+                            <div class="stat-label">Promedio (lux)</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statMin">--</div>
+                            <div class="stat-label">Mínimo (lux)</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statMax">--</div>
+                            <div class="stat-label">Máximo (lux)</div>
+                        </div>
+                    </div>
+
+                    <!-- Observaciones (editable) -->
+                    <label style="font-size:0.85rem;font-weight:600;color:var(--text-muted);">
+                        ✏️ Observaciones (editable)
+                    </label>
+                    <textarea id="txtObservaciones" rows="3"
+                        style="width:100%;margin-top:0.35rem;padding:0.6rem;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;font-family:inherit;resize:none;"></textarea>
+                    <button class="btn btn-primary" style="margin-top:0.5rem;width:100%;" onclick="guardarObservaciones()">
+                        💾 Guardar observaciones
+                    </button>
+                </div>
+            </div>
+
+            <!-- FILA 2: Mapa (solo si tiene GPS) -->
+            <div class="card" id="mapaCard" style="display:none;">
+                <div class="card-title">🗺️ Ubicación de la medición <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;">(solo lectura 🔒)</span></div>
+                <div id="coordenadas" style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.75rem;"></div>
+                <div id="mapa" style="height:300px;border-radius:12px;"></div>
+            </div>
+
+            <!-- FILA 3: Gráfico de lecturas -->
+            <div class="card" id="graficoCard" style="display:none;">
+                <div class="card-title">📉 Evolución de lux durante la sesión</div>
+                <canvas id="graficoLux" height="120"></canvas>
+            </div>
+
+            <!-- FILA 4: Acciones -->
+            <div class="card">
+                <div class="card-title">⚙️ Acciones</div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
+                    <button class="btn btn-primary" onclick="exportarPDF()">📄 Exportar PDF</button>
+                    <button class="btn btn-outline" onclick="exportarCSV()">📊 Exportar CSV</button>
+                    <button class="btn btn-danger" onclick="eliminarSesion()" style="margin-left:auto;">🗑 Eliminar sesión</button>
+                </div>
+            </div>
+
+        </div><!-- fin contenido -->
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="js/detalle.js"></script>
+</body>
+</html>

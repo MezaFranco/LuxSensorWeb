@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "live_data": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "sesiones": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid",
+        "$session_id": {
+          "ubicacion": {
+            ".write": "$uid === auth.uid && !data.exists()"
+          }
+        }
+      }
+    }
+  }
+}

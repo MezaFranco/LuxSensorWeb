@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxSensor - Historial</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <a href="dashboard.html" class="navbar-brand">💡 LuxSensor</a>
+        <div class="navbar-nav">
+            <a href="dashboard.html" class="nav-link">📊 <span>Dashboard</span></a>
+            <a href="historial.html" class="nav-link active">📋 <span>Historial</span></a>
+        </div>
+        <div class="navbar-user">
+            <img id="userAvatar" class="user-avatar" src="" alt="Avatar"/>
+            <span id="userName" class="user-name"></span>
+            <button onclick="cerrarSesion()" class="btn btn-outline" style="padding:0.4rem 0.8rem;font-size:0.85rem;">Salir</button>
+        </div>
+    </nav>
+
+    <div class="main-content">
+
+        <!-- Título -->
+        <div style="margin-bottom:1rem;">
+            <h1 style="font-size:1.5rem;font-weight:700;color:var(--primary-dark);">📋 Historial de sesiones</h1>
+            <p style="color:var(--text-muted);font-size:0.9rem;">Solo tus propias sesiones de medición</p>
+        </div>
+
+        <!-- Filtros -->
+        <div class="card">
+            <div class="filtros">
+                <input type="text" id="txtBuscar" placeholder="🔍 Buscar por observaciones..."/>
+                <input type="date" id="filtroFecha"/>
+                <select id="filtroLux">
+                    <option value="">Todos los niveles</option>
+                    <option value="0-100">0 – 100 lux (Insuficiente)</option>
+                    <option value="100-300">100 – 300 lux (Básico)</option>
+                    <option value="300-750">300 – 750 lux (Moderado)</option>
+                    <option value="750-1500">750 – 1500 lux (Óptimo)</option>
+                    <option value="1500-5000">1500+ lux (Alto/Especial)</option>
+                </select>
+                <button class="btn btn-outline" onclick="limpiarFiltros()">✕ Limpiar</button>
+            </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="card">
+            <div id="loadingMsg" style="text-align:center;padding:2rem;color:var(--text-muted);">
+                ⏳ Cargando sesiones...
+            </div>
+            <div id="emptyMsg" style="display:none;text-align:center;padding:2rem;color:var(--text-muted);">
+                📭 No hay sesiones registradas todavía
+            </div>
+            <div class="table-container" id="tableContainer" style="display:none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Duración</th>
+                            <th>Promedio</th>
+                            <th>Mín</th>
+                            <th>Máx</th>
+                            <th>Nivel</th>
+                            <th>GPS</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module" src="js/historial.js"></script>
+</body>
+</html>
