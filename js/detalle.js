@@ -28,7 +28,6 @@ onAuthStateChanged(auth, async (user) => {
     usuarioActual = user;
     document.getElementById("userAvatar").src = user.photoURL || "";
     document.getElementById("userName").textContent = user.displayName || user.email;
-
     await cargarSesion(user.uid);
 });
 
@@ -57,7 +56,7 @@ async function cargarSesion(uid) {
 
     renderInfo();
     renderStats();
-    renderMapa();
+    await renderMapa();
     renderGrafico();
 }
 
@@ -81,10 +80,10 @@ function renderInfo() {
 
     document.getElementById("infoDuracion").textContent = formatDuracion(s.duracion || 0);
 
-    const nivelEl = document.getElementById("infoNivel");
-    nivelEl.innerHTML = `<span class="badge" style="background:${nivel.color}22;color:${nivel.color};border:1px solid ${nivel.color}44;padding:0.3rem 0.75rem;">
-        ${nivel.emoji} ${nivel.label} — ${nivel.descripcion}
-    </span>`;
+    document.getElementById("infoNivel").innerHTML = `
+        <span class="badge" style="background:${nivel.color}22;color:${nivel.color};border:1px solid ${nivel.color}44;padding:0.3rem 0.75rem;">
+            ${nivel.emoji} ${nivel.label} — ${nivel.descripcion}
+        </span>`;
 
     document.getElementById("txtObservaciones").value = s.observaciones || "";
 }
@@ -98,49 +97,141 @@ function renderStats() {
 }
 
 // ── Renderizar mapa ───────────────────────────────────────────
-function renderMapa() {
+async function renderMapa() {
     const s = sesionActual;
     if (!s.ubicacion || !s.ubicacion.lat) return;
 
     document.getElementById("mapaCard").style.display = "block";
-    document.getElementById("coordenadas").textContent =
-        `📍 Lat: ${s.ubicacion.lat.toFixed(6)}, Lng: ${s.ubicacion.lng.toFixed(6)}`;
 
-    // Inicializar Leaflet
-    mapa = L.map("mapa").setView([s.ubicacion.lat, s.ubicacion.lng], 16);
+    const lat = s.ubicacion.lat;
+    const lng = s.ubicacion.lng;
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap contributors"
+    // Obtener dirección via Nominatim (gratuito)
+    let direccion = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    try {
+        const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=es`
+        );
+        const data = await resp.json();
+        if (data && data.display_name) direccion = data.display_name;
+    } catch (e) {
+        console.warn("No se pudo obtener la dirección:", e);
+    }
+
+    document.getElementById("coordenadas").innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:flex-start;">
+            <span>📍 <strong>Lat:</strong> ${lat.toFixed(6)}, <strong>Lng:</strong> ${lng.toFixed(6)}</span>
+            <span style="color:var(--text-muted);">|</span>
+            <span style="color:var(--text-muted);font-size:0.82rem;">📬 ${direccion.split(",").slice(0,4).join(",")}</span>
+        </div>`;
+
+    // Capas del mapa
+    const capaCalles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap contributors", maxZoom: 19
+    });
+    const capaSatelite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "© Esri, Maxar", maxZoom: 19
+    });
+
+    // Inicializar mapa
+    mapa = L.map("mapa", { layers: [capaCalles] }).setView([lat, lng], 17);
+
+    // Control de capas
+    L.control.layers(
+        { "🗺️ Calles": capaCalles, "🛰️ Satélite": capaSatelite },
+        {}, { position: "topright" }
+    ).addTo(mapa);
+
+    // Círculo de precisión GPS
+    L.circle([lat, lng], {
+        radius: 15,
+        color: "#3b82f6",
+        fillColor: "#3b82f6",
+        fillOpacity: 0.15,
+        weight: 2
     }).addTo(mapa);
 
-    // Marcador
-    const marcador = L.marker([s.ubicacion.lat, s.ubicacion.lng]).addTo(mapa);
-    marcador.bindPopup(`
-        <strong>Medición de iluminancia</strong><br>
-        Promedio: ${(s.avgLux || 0).toFixed(1)} lux<br>
-        Técnico: ${s.tecnico || "N/A"}<br>
-        Fecha: ${s.inicio ? new Date(s.inicio * 1000).toLocaleDateString("es-AR") : "N/A"}
-    `).openPopup();
+    // Marcador personalizado
+    const icono = L.divIcon({
+        html: `<div style="
+            background:#1e40af;width:36px;height:36px;
+            border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+            border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);
+            display:flex;align-items:center;justify-content:center;">
+            <span style="transform:rotate(45deg);font-size:16px;">💡</span>
+        </div>`,
+        className: "", iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -38]
+    });
+
+    const nivel = NORMATIVA.clasificar(s.avgLux || 0);
+    L.marker([lat, lng], { icon: icono }).addTo(mapa)
+        .bindPopup(`
+            <div style="font-family:system-ui;min-width:180px;">
+                <div style="font-weight:700;font-size:1rem;margin-bottom:0.4rem;">💡 Medición de iluminancia</div>
+                <div style="color:#64748b;font-size:0.82rem;margin-bottom:0.5rem;">${direccion.split(",").slice(0,3).join(",")}</div>
+                <hr style="border:none;border-top:1px solid #e2e8f0;margin:0.4rem 0;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.3rem;font-size:0.85rem;">
+                    <span style="color:#64748b;">Promedio</span><strong>${(s.avgLux||0).toFixed(1)} lux</strong>
+                    <span style="color:#64748b;">Nivel</span><span style="color:${nivel.color};font-weight:600;">${nivel.emoji} ${nivel.label}</span>
+                    <span style="color:#64748b;">Técnico</span><span>${s.tecnico || "N/A"}</span>
+                    <span style="color:#64748b;">Fecha</span><span>${s.inicio ? new Date(s.inicio*1000).toLocaleDateString("es-AR") : "N/A"}</span>
+                </div>
+            </div>`, { maxWidth: 260 })
+        .openPopup();
+
+    // Botón pantalla completa
+    const btnFS = L.control({ position: "topleft" });
+    btnFS.onAdd = () => {
+        const btn = L.DomUtil.create("button", "");
+        btn.innerHTML = "⛶";
+        btn.title = "Pantalla completa";
+        btn.style.cssText = `
+            background:white;border:2px solid rgba(0,0,0,0.2);
+            border-radius:4px;width:34px;height:34px;
+            font-size:18px;cursor:pointer;
+            display:flex;align-items:center;justify-content:center;`;
+        L.DomEvent.on(btn, "click", toggleFullscreen);
+        return btn;
+    };
+    btnFS.addTo(mapa);
+
+    // Actualizar mapa al cambiar fullscreen
+    document.addEventListener("fullscreenchange", () => {
+        setTimeout(() => { if (mapa) mapa.invalidateSize(); }, 200);
+    });
 }
+
+// ── Pantalla completa (API nativa del navegador) ──────────────
+window.toggleFullscreen = function () {
+    const mapaEl = document.getElementById("mapa");
+    if (!document.fullscreenElement) {
+        mapaEl.requestFullscreen().catch(err => console.warn("Fullscreen error:", err));
+    } else {
+        document.exitFullscreen();
+    }
+};
+
+window.salirFullscreen = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+};
 
 // ── Renderizar gráfico ────────────────────────────────────────
 function renderGrafico() {
     const s = sesionActual;
-    if (!s.lecturas || s.lecturas.length === 0) return;
+    if (!s.lecturas) return;
+
+    const lecturas = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
+    if (lecturas.length === 0) return;
 
     document.getElementById("graficoCard").style.display = "block";
 
-    const lecturas = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
-    const labels = lecturas.map((l, i) => {
-        if (l.timestamp) {
-            return new Date(l.timestamp * 1000).toLocaleTimeString("es-AR");
-        }
-        return `#${i + 1}`;
-    });
+    const labels = lecturas.map((l, i) =>
+        l.timestamp ? new Date(l.timestamp * 1000).toLocaleTimeString("es-AR") : `#${i+1}`
+    );
     const valores = lecturas.map(l => l.lux || 0);
 
-    const ctx = document.getElementById("graficoLux").getContext("2d");
-    new Chart(ctx, {
+    new Chart(document.getElementById("graficoLux").getContext("2d"), {
         type: "line",
         data: {
             labels,
@@ -158,23 +249,11 @@ function renderGrafico() {
             responsive: true,
             plugins: {
                 legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: (ctx) => `${ctx.parsed.y.toFixed(1)} lux`
-                    }
-                }
+                tooltip: { callbacks: { label: c => `${c.parsed.y.toFixed(1)} lux` } }
             },
             scales: {
-                y: {
-                    beginAtZero: true,
-                    title: { display: true, text: "Lux" }
-                },
-                x: {
-                    ticks: {
-                        maxTicksLimit: 10,
-                        maxRotation: 0
-                    }
-                }
+                y: { beginAtZero: true, title: { display: true, text: "Lux" } },
+                x: { ticks: { maxTicksLimit: 10, maxRotation: 0 } }
             }
         }
     });
@@ -184,7 +263,6 @@ function renderGrafico() {
 window.guardarObservaciones = async () => {
     const obs = document.getElementById("txtObservaciones").value.trim();
     const sesionRef = ref(db, `/sesiones/${usuarioActual.uid}/${sessionKey}`);
-
     try {
         await update(sesionRef, { observaciones: obs });
         sesionActual.observaciones = obs;
@@ -197,7 +275,6 @@ window.guardarObservaciones = async () => {
 // ── Eliminar sesión ───────────────────────────────────────────
 window.eliminarSesion = async () => {
     if (!confirm("¿Eliminar esta sesión? Esta acción no se puede deshacer.")) return;
-
     const sesionRef = ref(db, `/sesiones/${usuarioActual.uid}/${sessionKey}`);
     try {
         await remove(sesionRef);
@@ -210,31 +287,29 @@ window.eliminarSesion = async () => {
 // ── Exportar CSV ──────────────────────────────────────────────
 window.exportarCSV = () => {
     const s = sesionActual;
-    const inicio = s.inicio ? new Date(s.inicio * 1000).toLocaleString("es-AR") : "N/A";
-    const fin = s.fin ? new Date(s.fin * 1000).toLocaleString("es-AR") : "N/A";
     const nivel = NORMATIVA.clasificar(s.avgLux || 0);
 
     let csv = "Campo,Valor\n";
     csv += `Técnico,${s.tecnico || s.email || "N/A"}\n`;
-    csv += `Inicio,${inicio}\n`;
-    csv += `Fin,${fin}\n`;
+    csv += `Inicio,${s.inicio ? new Date(s.inicio*1000).toLocaleString("es-AR") : "N/A"}\n`;
+    csv += `Fin,${s.fin ? new Date(s.fin*1000).toLocaleString("es-AR") : "N/A"}\n`;
     csv += `Duración,${formatDuracion(s.duracion || 0)}\n`;
-    csv += `Promedio Lux,${(s.avgLux || 0).toFixed(2)}\n`;
-    csv += `Mínimo Lux,${(s.minLux || 0).toFixed(2)}\n`;
-    csv += `Máximo Lux,${(s.maxLux || 0).toFixed(2)}\n`;
+    csv += `Promedio Lux,${(s.avgLux||0).toFixed(2)}\n`;
+    csv += `Mínimo Lux,${(s.minLux||0).toFixed(2)}\n`;
+    csv += `Máximo Lux,${(s.maxLux||0).toFixed(2)}\n`;
     csv += `Nivel,${nivel.label}\n`;
     csv += `Descripción,${nivel.descripcion}\n`;
     csv += `Latitud,${s.ubicacion?.lat || "N/A"}\n`;
     csv += `Longitud,${s.ubicacion?.lng || "N/A"}\n`;
-    csv += `Observaciones,${(s.observaciones || "").replace(/,/g, ";")}\n`;
+    csv += `Observaciones,${(s.observaciones||"").replace(/,/g,";")}\n`;
     csv += `Normativa,Decreto 351/79 + IRAM-AADL J20-06\n`;
 
     if (s.lecturas) {
         csv += "\nHora,Lux\n";
-        const lecturas = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
-        lecturas.forEach(l => {
-            const hora = l.timestamp ? new Date(l.timestamp * 1000).toLocaleTimeString("es-AR") : "N/A";
-            csv += `${hora},${(l.lux || 0).toFixed(2)}\n`;
+        const lects = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
+        lects.forEach(l => {
+            const hora = l.timestamp ? new Date(l.timestamp*1000).toLocaleTimeString("es-AR") : "N/A";
+            csv += `${hora},${(l.lux||0).toFixed(2)}\n`;
         });
     }
 
@@ -253,183 +328,119 @@ window.exportarPDF = () => {
     const doc = new jsPDF();
     const s = sesionActual;
     const nivel = NORMATIVA.clasificar(s.avgLux || 0);
-
-    const inicio = s.inicio ? new Date(s.inicio * 1000).toLocaleString("es-AR") : "N/A";
-    const fin = s.fin ? new Date(s.fin * 1000).toLocaleString("es-AR") : "N/A";
-
+    const margen = 15, ancho = 180;
     let y = 15;
-    const margen = 15;
-    const ancho = 180;
 
-    // ── Encabezado ──
+    // Encabezado azul
     doc.setFillColor(30, 64, 175);
     doc.rect(0, 0, 210, 35, "F");
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20);
-    doc.setFont("helvetica", "bold");
-    doc.text("💡 LuxSensor", margen, 15);
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "normal");
+    doc.setFontSize(20); doc.setFont("helvetica", "bold");
+    doc.text("LuxSensor", margen, 15);
+    doc.setFontSize(11); doc.setFont("helvetica", "normal");
     doc.text("Reporte de Medición de Iluminancia", margen, 25);
     doc.setFontSize(9);
     doc.text(`Generado: ${new Date().toLocaleString("es-AR")}`, margen, 32);
+    y = 45; doc.setTextColor(0, 0, 0);
 
-    y = 45;
-    doc.setTextColor(0, 0, 0);
-
-    // ── Info general ──
-    doc.setFillColor(241, 245, 249);
-    doc.rect(margen, y, ancho, 8, "F");
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(30, 58, 138);
-    doc.text("INFORMACIÓN DE LA SESIÓN", margen + 3, y + 5.5);
-    y += 12;
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(0, 0, 0);
-
-    const filas = [
-        ["Técnico:", s.tecnico || s.email || "N/A"],
-        ["Inicio:", inicio],
-        ["Fin:", fin],
-        ["Duración:", formatDuracion(s.duracion || 0)],
-        ["Ubicación GPS:", s.ubicacion ? `${s.ubicacion.lat.toFixed(5)}, ${s.ubicacion.lng.toFixed(5)}` : "No disponible"],
-    ];
-
-    filas.forEach(([label, valor]) => {
-        doc.setFont("helvetica", "bold");
-        doc.text(label, margen, y);
-        doc.setFont("helvetica", "normal");
-        doc.text(valor, margen + 40, y);
-        y += 7;
-    });
-
-    y += 5;
-
-    // ── Resultados ──
-    doc.setFillColor(241, 245, 249);
-    doc.rect(margen, y, ancho, 8, "F");
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(30, 58, 138);
-    doc.text("RESULTADOS DE ILUMINANCIA", margen + 3, y + 5.5);
-    y += 12;
-
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(10);
-
-    // Nivel con color
-    doc.setFont("helvetica", "bold");
-    doc.text("Clasificación:", margen, y);
-    doc.setFont("helvetica", "normal");
-    doc.text(`${nivel.label} — ${nivel.descripcion}`, margen + 40, y);
-    y += 7;
-
-    const statsFilas = [
-        ["Promedio:", `${(s.avgLux || 0).toFixed(2)} lux`],
-        ["Mínimo:", `${(s.minLux || 0).toFixed(2)} lux`],
-        ["Máximo:", `${(s.maxLux || 0).toFixed(2)} lux`],
-        ["Cumple normativa:", nivel.cumple ? "✓ SÍ" : "✗ NO"],
-    ];
-
-    statsFilas.forEach(([label, valor]) => {
-        doc.setFont("helvetica", "bold");
-        doc.text(label, margen, y);
-        doc.setFont("helvetica", "normal");
-        doc.text(valor, margen + 40, y);
-        y += 7;
-    });
-
-    y += 5;
-
-    // ── Observaciones ──
-    if (s.observaciones) {
+    const seccion = (titulo) => {
         doc.setFillColor(241, 245, 249);
         doc.rect(margen, y, ancho, 8, "F");
-        doc.setFontSize(11);
-        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11); doc.setFont("helvetica", "bold");
         doc.setTextColor(30, 58, 138);
-        doc.text("OBSERVACIONES", margen + 3, y + 5.5);
-        y += 12;
+        doc.text(titulo, margen + 3, y + 5.5);
+        y += 12; doc.setTextColor(0,0,0);
+    };
 
+    const fila = (label, valor) => {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+        doc.text(label, margen, y);
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(0, 0, 0);
+        doc.text(String(valor), margen + 45, y);
+        y += 7;
+    };
+
+    // Info sesión
+    seccion("INFORMACIÓN DE LA SESIÓN");
+    fila("Técnico:", s.tecnico || s.email || "N/A");
+    fila("Inicio:", s.inicio ? new Date(s.inicio*1000).toLocaleString("es-AR") : "N/A");
+    fila("Fin:", s.fin ? new Date(s.fin*1000).toLocaleString("es-AR") : "N/A");
+    fila("Duración:", formatDuracion(s.duracion || 0));
+    fila("GPS:", s.ubicacion ? `${s.ubicacion.lat.toFixed(5)}, ${s.ubicacion.lng.toFixed(5)}` : "No disponible");
+    y += 5;
+
+    // Resultados
+    seccion("RESULTADOS DE ILUMINANCIA");
+    fila("Clasificación:", `${nivel.label} — ${nivel.descripcion}`);
+    fila("Promedio:", `${(s.avgLux||0).toFixed(2)} lux`);
+    fila("Mínimo:", `${(s.minLux||0).toFixed(2)} lux`);
+    fila("Máximo:", `${(s.maxLux||0).toFixed(2)} lux`);
+    fila("Cumple normativa:", nivel.cumple ? "SI" : "NO");
+    y += 5;
+
+    // Observaciones
+    if (s.observaciones) {
+        seccion("OBSERVACIONES");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10);
         const lineas = doc.splitTextToSize(s.observaciones, ancho);
         doc.text(lineas, margen, y);
         y += lineas.length * 6 + 5;
     }
 
-    // ── Lecturas (si hay espacio) ──
+    // Lecturas
     if (s.lecturas) {
-        const lecturas = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
-        if (lecturas.length > 0) {
+        const lects = Array.isArray(s.lecturas) ? s.lecturas : Object.values(s.lecturas);
+        if (lects.length > 0) {
             if (y > 220) { doc.addPage(); y = 20; }
+            seccion(`TABLA DE LECTURAS (${lects.length} registros)`);
 
-            doc.setFillColor(241, 245, 249);
-            doc.rect(margen, y, ancho, 8, "F");
-            doc.setFontSize(11);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(30, 58, 138);
-            doc.text(`TABLA DE LECTURAS (${lecturas.length} registros)`, margen + 3, y + 5.5);
-            y += 12;
+            doc.setFillColor(30, 64, 175); doc.rect(margen, y, ancho, 7, "F");
+            doc.setTextColor(255,255,255); doc.setFontSize(9);
+            doc.text("Hora", margen+3, y+5);
+            doc.text("Lux", margen+60, y+5);
+            doc.text("Nivel", margen+100, y+5);
+            y += 9; doc.setTextColor(0,0,0);
 
-            // Encabezado tabla
-            doc.setFillColor(30, 64, 175);
-            doc.rect(margen, y, ancho, 7, "F");
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(9);
-            doc.text("Hora", margen + 3, y + 5);
-            doc.text("Lux", margen + 60, y + 5);
-            doc.text("Nivel", margen + 100, y + 5);
-            y += 9;
-
-            doc.setTextColor(0, 0, 0);
-            const maxFilas = Math.min(lecturas.length, 40);
-            lecturas.slice(0, maxFilas).forEach((l, i) => {
+            lects.slice(0, 40).forEach((l, i) => {
                 if (y > 270) { doc.addPage(); y = 20; }
                 if (i % 2 === 0) {
-                    doc.setFillColor(248, 250, 252);
-                    doc.rect(margen, y - 4, ancho, 7, "F");
+                    doc.setFillColor(248,250,252);
+                    doc.rect(margen, y-4, ancho, 7, "F");
                 }
-                const hora = l.timestamp ? new Date(l.timestamp * 1000).toLocaleTimeString("es-AR") : `#${i+1}`;
-                const niv = NORMATIVA.clasificar(l.lux || 0);
+                const hora = l.timestamp ? new Date(l.timestamp*1000).toLocaleTimeString("es-AR") : `#${i+1}`;
+                const niv = NORMATIVA.clasificar(l.lux||0);
                 doc.setFontSize(8);
-                doc.text(hora, margen + 3, y);
-                doc.text(`${(l.lux || 0).toFixed(1)} lux`, margen + 60, y);
-                doc.text(niv.label, margen + 100, y);
+                doc.text(hora, margen+3, y);
+                doc.text(`${(l.lux||0).toFixed(1)} lux`, margen+60, y);
+                doc.text(niv.label, margen+100, y);
                 y += 7;
             });
 
-            if (lecturas.length > 40) {
-                doc.setFontSize(8);
-                doc.setTextColor(100, 116, 139);
-                doc.text(`... y ${lecturas.length - 40} lecturas más. Exportá el CSV para verlas todas.`, margen, y + 5);
+            if (lects.length > 40) {
+                doc.setFontSize(8); doc.setTextColor(100,116,139);
+                doc.text(`... y ${lects.length-40} lecturas mas. Exporta el CSV para verlas todas.`, margen, y+5);
             }
         }
     }
 
-    // ── Pie de página ──
-    const totalPaginas = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= totalPaginas; i++) {
+    // Pie de página
+    const total = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= total; i++) {
         doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(148, 163, 184);
+        doc.setFontSize(8); doc.setTextColor(148,163,184);
         doc.text(NORMATIVA.referencia, margen, 290);
-        doc.text(`Página ${i} de ${totalPaginas}`, 175, 290);
+        doc.text(`Pagina ${i} de ${total}`, 175, 290);
     }
 
     doc.save(`LuxSensor_${sessionKey}.pdf`);
-    mostrarToast("📄 PDF generado exitosamente");
+    mostrarToast("PDF generado exitosamente");
 };
 
 // ── Helpers ───────────────────────────────────────────────────
 function formatDuracion(seg) {
-    const h = Math.floor(seg / 3600).toString().padStart(2, "0");
-    const m = Math.floor((seg % 3600) / 60).toString().padStart(2, "0");
-    const s = (seg % 60).toString().padStart(2, "0");
+    const h = Math.floor(seg/3600).toString().padStart(2,"0");
+    const m = Math.floor((seg%3600)/60).toString().padStart(2,"0");
+    const s = (seg%60).toString().padStart(2,"0");
     return `${h}:${m}:${s}`;
 }
 
@@ -442,9 +453,7 @@ function mostrarToast(msg, esError = false) {
         color:white;padding:0.75rem 1.25rem;
         border-radius:10px;font-weight:600;
         box-shadow:0 4px 12px rgba(0,0,0,0.2);
-        z-index:9999;font-size:0.9rem;
-        animation:fadeIn 0.3s ease;
-    `;
+        z-index:9999;font-size:0.9rem;`;
     document.body.appendChild(toast);
     setTimeout(() => toast.remove(), 3000);
 }
