@@ -13,10 +13,11 @@
     <nav class="navbar">
         <a href="dashboard.html" class="navbar-brand">💡 LuxSensor</a>
         <div class="navbar-nav">
-            <a href="dashboard.html" class="nav-link active">📊 <span>Dashboard</span></a>
-            <a href="historial.html" class="nav-link">📋 <span>Historial</span></a>
+            <a href="dashboard.html" class="nav-link active"> <span>Dashboard</span></a>
+            <a href="historial.html" class="nav-link"> <span>Historial</span></a>
         </div>
         <div class="navbar-user">
+            <button id="btnDarkMode" class="btn-dark-toggle" title="Modo oscuro">🌙</button>
             <img id="userAvatar" class="user-avatar" src="" alt="Avatar"/>
             <span id="userName" class="user-name"></span>
             <button onclick="cerrarSesion()" class="btn btn-outline" style="padding:0.4rem 0.8rem;font-size:0.85rem;">Salir</button>
@@ -31,7 +32,7 @@
 
             <!-- Card: Valor de Lux -->
             <div class="card">
-                <div class="card-title">⚡ Iluminancia en tiempo real</div>
+                <div class="card-title"> Iluminancia en tiempo real</div>
                 <div class="lux-display">
                     <div class="lux-value" id="luxValue">--</div>
                     <span class="lux-unit">lux</span>
@@ -40,14 +41,14 @@
                     </div>
                     <div class="lux-descripcion" id="luxDescripcion"></div>
                     <div style="margin-top:0.75rem;font-size:0.8rem;color:var(--text-muted);">
-                        🕐 <span id="luxTimestamp">--</span>
+                        <span id="luxTimestamp">--</span>
                     </div>
                 </div>
             </div>
 
             <!-- Card: Sesión activa -->
             <div class="card">
-                <div class="card-title">⏱️ Sesión de medición</div>
+                <div class="card-title">Sesión de medición</div>
 
                 <div style="text-align:center;margin-bottom:1rem;">
                     <div id="sessionStatus" class="session-status inactiva">SIN SESIÓN ACTIVA</div>
@@ -55,7 +56,7 @@
                 </div>
 
                 <div style="text-align:center;margin-bottom:1rem;">
-                    <div id="gpsInfo" class="gps-badge sin-gps">📍 Sin ubicación GPS</div>
+                    <div id="gpsInfo" class="gps-badge sin-gps">Sin ubicación GPS</div>
                 </div>
 
                 <div style="display:flex;gap:0.75rem;justify-content:center;">
@@ -77,7 +78,7 @@
 
         <!-- FILA 2: Barras de progreso -->
         <div class="card">
-            <div class="card-title">📊 Niveles según Decreto 351/79 + IRAM-AADL J20-06</div>
+            <div class="card-title">Niveles según Decreto 351/79 + IRAM-AADL J20-06</div>
 
             <div class="barra-container">
                 <div class="barra-header">
@@ -127,7 +128,7 @@
 
         <!-- FILA 3: Estadísticas de sesión actual -->
         <div class="card" id="statsCard" style="display:none;">
-            <div class="card-title">📈 Estadísticas de sesión actual</div>
+            <div class="card-title">Estadísticas de sesión actual</div>
             <div class="grid-3">
                 <div class="stat-card">
                     <div class="stat-value" id="statMin">--</div>
@@ -148,5 +149,6 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module" src="js/dashboard.js"></script>
+    <script src="js/darkmode.js"></script>
 </body>
 </html>

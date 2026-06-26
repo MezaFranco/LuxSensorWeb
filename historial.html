@@ -10,12 +10,13 @@
 
     <!-- NAVBAR -->
     <nav class="navbar">
-        <a href="dashboard.html" class="navbar-brand">💡 LuxSensor</a>
+        <a href="dashboard.html" class="navbar-brand"> LuxSensor</a>
         <div class="navbar-nav">
-            <a href="dashboard.html" class="nav-link">📊 <span>Dashboard</span></a>
-            <a href="historial.html" class="nav-link active">📋 <span>Historial</span></a>
+            <a href="dashboard.html" class="nav-link"> <span>Dashboard</span></a>
+            <a href="historial.html" class="nav-link active"> <span>Historial</span></a>
         </div>
         <div class="navbar-user">
+            <button id="btnDarkMode" class="btn-dark-toggle" title="Modo oscuro">🌙</button>
             <img id="userAvatar" class="user-avatar" src="" alt="Avatar"/>
             <span id="userName" class="user-name"></span>
             <button onclick="cerrarSesion()" class="btn btn-outline" style="padding:0.4rem 0.8rem;font-size:0.85rem;">Salir</button>
@@ -26,7 +27,7 @@
 
         <!-- Título -->
         <div style="margin-bottom:1rem;">
-            <h1 style="font-size:1.5rem;font-weight:700;color:var(--primary-dark);">📋 Historial de sesiones</h1>
+            <h1 style="font-size:1.5rem;font-weight:700;color:var(--primary-dark);"> Historial de sesiones</h1>
             <p style="color:var(--text-muted);font-size:0.9rem;">Solo tus propias sesiones de medición</p>
         </div>
 
@@ -50,10 +51,10 @@
         <!-- Tabla -->
         <div class="card">
             <div id="loadingMsg" style="text-align:center;padding:2rem;color:var(--text-muted);">
-                ⏳ Cargando sesiones...
+                Cargando sesiones...
             </div>
             <div id="emptyMsg" style="display:none;text-align:center;padding:2rem;color:var(--text-muted);">
-                📭 No hay sesiones registradas todavía
+                No hay sesiones registradas todavía
             </div>
             <div class="table-container" id="tableContainer" style="display:none;">
                 <table>
@@ -77,5 +78,6 @@
     </div>
 
     <script type="module" src="js/historial.js"></script>
+    <script src="js/darkmode.js"></script>
 </body>
 </html>
